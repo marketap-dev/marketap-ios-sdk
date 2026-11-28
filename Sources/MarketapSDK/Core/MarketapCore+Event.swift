@@ -68,6 +68,13 @@ extension MarketapCore {
         }
     }
 
+    func setClickId(_ clickId: String, receivedAt: Date) {
+        queue.async {
+            MarketapLogger.debug("setClickId: \(clickId)")
+            self.eventService.setPendingClickId(clickId, receivedAt: receivedAt)
+        }
+    }
+
     func trackFromWebBridge(eventName: String, eventProperties: [String : Any]?) {
         trackFromWebBridge(eventName: eventName, eventProperties: eventProperties, origin: MarketapWebBridge.consumeExternalOrigin())
     }
