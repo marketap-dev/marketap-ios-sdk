@@ -80,10 +80,20 @@ final class ClickIdTests: XCTestCase {
         XCTAssertNil(store.apply(eventName: "mkt_page_view", ["a": 1])["mkt_clid"])
     }
 
-    func testCollectionStopKeepsPending() {
+    func testClickIdReceivedWhileCollectionStoppedIsNotStored() {
         var enabled = false
         let store = makeStore(isEnabled: { enabled })
         store.setPending(clid, receivedAt: clock)
+        enabled = true
+
+        XCTAssertNil(store.apply(eventName: "mkt_page_view", ["a": 1])["mkt_clid"])
+    }
+
+    func testCollectionStopAfterStoreKeepsPending() {
+        var enabled = true
+        let store = makeStore(isEnabled: { enabled })
+        store.setPending(clid, receivedAt: clock)
+        enabled = false
 
         XCTAssertNil(store.apply(eventName: "mkt_page_view", ["a": 1])["mkt_clid"])
         enabled = true
