@@ -23,6 +23,7 @@ final class ClickIdStore {
 
     func setPending(_ clickId: String, receivedAt: Date) {
         guard isEnabled() else { return }
+        if let stored: Pending = cache.loadCodableObject(forKey: Self.pendingKey), stored.at > receivedAt, stored.at <= now() { return }
         cache.saveCodableObject(Pending(clickId: clickId, at: receivedAt), key: Self.pendingKey)
     }
 

@@ -124,6 +124,14 @@ final class ClickIdTests: XCTestCase {
         XCTAssertEqual(store.apply(eventName: "mkt_page_view", [:])["mkt_clid"] as? String, other)
     }
 
+    func testOlderLinkDeliveredLateDoesNotOverwriteNewer() {
+        let store = makeStore()
+        store.setPending(other, receivedAt: clock)
+        store.setPending(clid, receivedAt: clock.addingTimeInterval(-1))
+
+        XCTAssertEqual(store.apply(eventName: "mkt_page_view", [:])["mkt_clid"] as? String, other)
+    }
+
     func testEventServiceSendsClickIdOnNextEventNotSessionStart() {
         let api = ClickIdCapturingAPI()
         let defaults = makeIsolatedDefaults(self)
