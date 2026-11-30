@@ -38,6 +38,7 @@ final class EventService: EventServiceProtocol {
     let serverTimeManager: ServerTimeManagerProtocol
     let policyStore: RemotePolicyStore
     private let sessionUtmStore: SessionUtmStore
+    private let clickIdStore: ClickIdStore
 
     init(
         api: MarketapAPIProtocol,
@@ -52,6 +53,7 @@ final class EventService: EventServiceProtocol {
         let policyStore = policyStore ?? RemotePolicyStore(projectId: cache.projectId, defaults: defaults)
         self.policyStore = policyStore
         self.sessionUtmStore = SessionUtmStore(cache: cache, isEnabled: { policyStore.isAllowed(.sessionUtm) })
+        self.clickIdStore = ClickIdStore(cache: cache, isEnabled: { policyStore.isAllowed(.collection) })
         self.serverTimeManager = serverTimeManager ?? ServerTimeManager(api: api, projectId: cache.projectId, policyStore: policyStore)
 
         self.failedEventsStorage = DataStorageManager<BulkEvent>(
@@ -135,6 +137,10 @@ final class EventService: EventServiceProtocol {
         sessionUtmStore.setPending(utm)
     }
 
+    func setPendingClickId(_ clickId: String, receivedAt: Date) {
+        clickIdStore.setPending(clickId, receivedAt: receivedAt)
+    }
+
     func trackEvent(
         eventName: String,
         eventProperties: [String: Any]?,
@@ -150,7 +156,7 @@ final class EventService: EventServiceProtocol {
             return
         }
         let device = cache.device
-        var properties = eventProperties ?? [:]
+        var properties = clickIdStore.apply(eventName: eventName, eventProperties ?? [:])
         let sdkIntegrationState = SdkIntegrationState.toJsonString()
 
         let currentTime = Date()

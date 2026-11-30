@@ -18,10 +18,12 @@ protocol EventServiceProtocol {
     func trackEvent(eventName: String, eventProperties: [String: Any]?, userId: String?, id: String?, timestamp: Date?, origin: InAppWebOrigin?)
     func updateDevice(pushToken: String?, optIn: Bool?, removeUserId: Bool, clearOptIn: Bool)
     func setPendingUtm(_ utm: [String: String])
+    func setPendingClickId(_ clickId: String, receivedAt: Date)
 }
 
 extension EventServiceProtocol {
     func setPendingUtm(_ utm: [String: String]) {}
+    func setPendingClickId(_ clickId: String, receivedAt: Date) {}
 
     func trackEvent(eventName: String, eventProperties: [String: Any]?, userId: String? = nil) {
         trackEvent(eventName: eventName, eventProperties: eventProperties, userId: userId, id: nil, timestamp: nil, origin: nil)

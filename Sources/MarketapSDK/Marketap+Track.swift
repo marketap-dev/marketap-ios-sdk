@@ -75,8 +75,24 @@ extension Marketap {
     /// 이벤트를 보내지 않고, 다음 이벤트부터 같은 세션의 이벤트에 붙습니다. 30분 안에 이벤트가 없으면 버립니다.
     /// SDK 초기화 전에 호출해도 됩니다.
     /// - Parameter url: `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content` 쿼리 파라미터가 있는 링크
+    @available(*, deprecated, renamed: "processDeepLink(_:)", message: "링크를 받는 곳에서는 processDeepLink 를 쓴다. UTM 처리는 같고 메시지 클릭 ID 도 함께 기록한다.")
     @objc public static func setUtm(fromUrl url: String) {
         setUtmValues(SessionUtmStore.utm(fromUrl: url))
+    }
+
+    /// 링크로 앱이 열렸을 때 받은 링크를 넘긴다. 링크를 받는 곳에서 화면 이동보다 먼저 호출한다.
+    /// 링크의 UTM 은 `setUtm(fromUrl:)` 과 같이 처리하고, 메시지 클릭 ID(`mkt_clid`)는 30분 안의 다음 이벤트에 붙인다.
+    /// 이벤트를 보내거나 화면을 이동하지 않는다. SDK 초기화 전에 호출해도 된다.
+    /// - Parameter url: 앱이 받은 링크. https 주소와 앱 스킴 주소 모두 된다.
+    @objc public static func processDeepLink(_ url: String) {
+        setUtmValues(SessionUtmStore.utm(fromUrl: url))
+        guard let clickId = ClickIdStore.clickId(fromUrl: url) else { return }
+        let receivedAt = Date()
+        utmLock.lock()
+        let core = _client as? MarketapCore
+        if core == nil { clickIdBeforeInit = (clickId, receivedAt) }
+        utmLock.unlock()
+        core?.setClickId(clickId, receivedAt: receivedAt)
     }
 
     /// UTM 값을 세션 UTM(`mkt_session_utm_*`)으로 넘깁니다. MMP(AppsFlyer 등) 콜백처럼 링크 없이 값만 받을 때 씁니다.
@@ -91,6 +107,7 @@ extension Marketap {
 
     private static let utmLock = NSLock()
     private static var utmBeforeInit: [String: String]?
+    private static var clickIdBeforeInit: (String, Date)?
 
     private static func setUtmValues(_ utm: [String: String]) {
         guard !utm.isEmpty else { return }
@@ -106,6 +123,13 @@ extension Marketap {
         let utm = utmBeforeInit
         utmBeforeInit = nil
         return utm
+    }
+
+    static func takeClickIdBeforeInit() -> (String, Date)? {
+        utmLock.lock(); defer { utmLock.unlock() }
+        let clickId = clickIdBeforeInit
+        clickIdBeforeInit = nil
+        return clickId
     }
 
     /// 앱 화면이 바뀔 때마다 호출합니다. 탭 전환, 전체 화면·모달을 닫고 돌아올 때도 포함합니다.

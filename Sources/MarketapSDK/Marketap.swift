@@ -77,6 +77,9 @@ public class Marketap: NSObject {
         if let utm = takeUtmBeforeInit() {
             eventService.setPendingUtm(utm)
         }
+        if let pending = takeClickIdBeforeInit() {
+            eventService.setPendingClickId(pending.0, receivedAt: pending.1)
+        }
         let coreQueue = DispatchQueue(label: "com.marketap.core")
         let inAppMessageService = InAppMessageService(
             customHandlerStore: self.customHandlerStore, api: api, cache: cache, policyStore: policyStore, workQueue: coreQueue
@@ -91,6 +94,9 @@ public class Marketap: NSObject {
         inAppMessageService.delegate = core
         (_client as? MarketapCore)?.inAppMessageService.shutdown()
         client = core
+        if let pending = takeClickIdBeforeInit() {
+            core.setClickId(pending.0, receivedAt: pending.1)
+        }
         _currentConfig = config
         SdkIntegrationState.isClickHandlerCustomized = customHandlerStore.customized
         MarketapLogger.info("Marketap SDK initialized successfully with projectId: \(config.projectId)")
