@@ -75,6 +75,7 @@ extension Marketap {
     /// 이벤트를 보내지 않고, 다음 이벤트부터 같은 세션의 이벤트에 붙습니다. 30분 안에 이벤트가 없으면 버립니다.
     /// SDK 초기화 전에 호출해도 됩니다.
     /// - Parameter url: `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content` 쿼리 파라미터가 있는 링크
+    @available(*, deprecated, renamed: "processDeepLink(_:)", message: "링크를 받는 곳에서는 processDeepLink 를 쓰세요. UTM 처리는 같고 메시지 클릭 ID 도 함께 기록합니다.")
     @objc public static func setUtm(fromUrl url: String) {
         setUtmValues(SessionUtmStore.utm(fromUrl: url))
     }
