@@ -40,8 +40,12 @@ final class ClickIdStore {
     func apply(_ properties: [String: Any], sessionId: String) -> [String: Any] {
         guard isEnabled() else { return properties }
         if let incoming = Self.eventClickId(properties) ?? readPending() {
-            cache.saveCodableObject(Stored(sessionId: sessionId, clickId: incoming), key: Self.storageKey)
-            cache.clearObject(forKey: Self.pendingKey)
+            let current: Stored? = cache.loadCodableObject(forKey: Self.storageKey)
+            if current?.sessionId != sessionId || current?.clickId != incoming {
+                cache.saveCodableObject(Stored(sessionId: sessionId, clickId: incoming), key: Self.storageKey)
+            }
+            let pending: Pending? = cache.loadCodableObject(forKey: Self.pendingKey)
+            if pending != nil { cache.clearObject(forKey: Self.pendingKey) }
             var result = properties
             result[Self.key] = incoming
             return result
