@@ -56,28 +56,35 @@ final class ClickIdTests: XCTestCase {
         XCTAssertNil(ClickIdStore.clickId(fromUrl: "not a url"))
     }
 
-    func testPendingClickIdGoesToNextEventOnly() {
+    func testPendingClickIdGoesToAllEventsInSameSession() {
         let store = makeStore()
         store.setPending(clid, receivedAt: clock)
 
-        XCTAssertEqual(store.apply(eventName: "mkt_page_view", ["a": 1])["mkt_clid"] as? String, clid)
-        XCTAssertNil(store.apply(eventName: "mkt_page_view", ["a": 2])["mkt_clid"])
+        XCTAssertEqual(store.apply(["a": 1], sessionId: "s1")["mkt_clid"] as? String, clid)
+        XCTAssertEqual(store.apply(["a": 2], sessionId: "s1")["mkt_clid"] as? String, clid)
     }
 
-    func testMessageEventsDoNotTakeClickId() {
+    func testNewSessionDoesNotTakeClickId() {
+        let store = makeStore()
+        store.setPending(clid, receivedAt: clock)
+        _ = store.apply([:], sessionId: "s1")
+
+        XCTAssertNil(store.apply([:], sessionId: "s2")["mkt_clid"])
+    }
+
+    func testOpeningDoesNotConsumePending() {
         let store = makeStore()
         store.setPending(clid, receivedAt: clock)
 
-        XCTAssertNil(store.apply(eventName: "mkt_click_message", [:])["mkt_clid"])
-        XCTAssertNil(store.apply(eventName: "mkt_delivery_message", [:])["mkt_clid"])
-        XCTAssertEqual(store.apply(eventName: "mkt_page_view", [:])["mkt_clid"] as? String, clid)
+        XCTAssertEqual(store.opening([:]), ["mkt_clid": clid])
+        XCTAssertEqual(store.apply([:], sessionId: "s1")["mkt_clid"] as? String, clid)
     }
 
     func testPendingExpiresThirtyMinutesAfterReceived() {
         let store = makeStore()
         store.setPending(clid, receivedAt: clock.addingTimeInterval(-1801))
 
-        XCTAssertNil(store.apply(eventName: "mkt_page_view", ["a": 1])["mkt_clid"])
+        XCTAssertNil(store.apply(["a": 1], sessionId: "s1")["mkt_clid"])
     }
 
     func testClickIdReceivedWhileCollectionStoppedIsNotStored() {
@@ -86,34 +93,29 @@ final class ClickIdTests: XCTestCase {
         store.setPending(clid, receivedAt: clock)
         enabled = true
 
-        XCTAssertNil(store.apply(eventName: "mkt_page_view", ["a": 1])["mkt_clid"])
+        XCTAssertNil(store.apply(["a": 1], sessionId: "s1")["mkt_clid"])
     }
 
-    func testCollectionStopAfterStoreKeepsPending() {
+    func testCollectionStopHidesClickIdUntilResumed() {
         var enabled = true
         let store = makeStore(isEnabled: { enabled })
         store.setPending(clid, receivedAt: clock)
+        _ = store.apply([:], sessionId: "s1")
         enabled = false
 
-        XCTAssertNil(store.apply(eventName: "mkt_page_view", ["a": 1])["mkt_clid"])
+        XCTAssertNil(store.apply(["a": 1], sessionId: "s1")["mkt_clid"])
+        XCTAssertEqual(store.opening([:]), [:])
         enabled = true
-        XCTAssertEqual(store.apply(eventName: "mkt_page_view", ["a": 1])["mkt_clid"] as? String, clid)
+        XCTAssertEqual(store.apply(["a": 1], sessionId: "s1")["mkt_clid"] as? String, clid)
     }
 
-    func testSameClickIdOnEventIsKeptAndPendingCleared() {
+    func testClickIdOnEventReplacesStoredForLaterEvents() {
         let store = makeStore()
         store.setPending(clid, receivedAt: clock)
+        _ = store.apply([:], sessionId: "s1")
 
-        XCTAssertEqual(store.apply(eventName: "mkt_page_view", ["mkt_clid": clid])["mkt_clid"] as? String, clid)
-        XCTAssertNil(store.apply(eventName: "mkt_page_view", ["a": 1])["mkt_clid"])
-    }
-
-    func testDifferentClickIdOnEventIsKeptAndPendingGoesToNextEvent() {
-        let store = makeStore()
-        store.setPending(clid, receivedAt: clock)
-
-        XCTAssertEqual(store.apply(eventName: "mkt_page_view", ["mkt_clid": other])["mkt_clid"] as? String, other)
-        XCTAssertEqual(store.apply(eventName: "mkt_page_view", [:])["mkt_clid"] as? String, clid)
+        XCTAssertEqual(store.apply(["mkt_clid": other], sessionId: "s1")["mkt_clid"] as? String, other)
+        XCTAssertEqual(store.apply([:], sessionId: "s1")["mkt_clid"] as? String, other)
     }
 
     func testLatestLinkWins() {
@@ -121,7 +123,7 @@ final class ClickIdTests: XCTestCase {
         store.setPending(clid, receivedAt: clock)
         store.setPending(other, receivedAt: clock)
 
-        XCTAssertEqual(store.apply(eventName: "mkt_page_view", [:])["mkt_clid"] as? String, other)
+        XCTAssertEqual(store.apply([:], sessionId: "s1")["mkt_clid"] as? String, other)
     }
 
     func testOlderLinkDeliveredLateDoesNotOverwriteNewer() {
@@ -129,10 +131,10 @@ final class ClickIdTests: XCTestCase {
         store.setPending(other, receivedAt: clock)
         store.setPending(clid, receivedAt: clock.addingTimeInterval(-1))
 
-        XCTAssertEqual(store.apply(eventName: "mkt_page_view", [:])["mkt_clid"] as? String, other)
+        XCTAssertEqual(store.apply([:], sessionId: "s1")["mkt_clid"] as? String, other)
     }
 
-    func testEventServiceSendsClickIdOnNextEventNotSessionStart() {
+    func testEventServiceSendsClickIdOnSessionStartAndLaterEvents() {
         let api = ClickIdCapturingAPI()
         let defaults = makeIsolatedDefaults(self)
         let policyStore = RemotePolicyStore(projectId: cache.projectId, defaults: defaults)
@@ -144,6 +146,6 @@ final class ClickIdTests: XCTestCase {
         service.trackEvent(eventName: "mkt_add_to_cart", eventProperties: [:])
 
         XCTAssertEqual(api.sentEvents.map { $0.name }, ["mkt_session_start", "mkt_page_view", "mkt_add_to_cart"])
-        XCTAssertEqual(api.sentEvents.map { $0.properties["mkt_clid"] as? String }, [nil, clid, nil])
+        XCTAssertEqual(api.sentEvents.map { $0.properties["mkt_clid"] as? String }, [clid, clid, clid])
     }
 }
