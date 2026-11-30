@@ -75,15 +75,15 @@ extension Marketap {
     /// 이벤트를 보내지 않고, 다음 이벤트부터 같은 세션의 이벤트에 붙습니다. 30분 안에 이벤트가 없으면 버립니다.
     /// SDK 초기화 전에 호출해도 됩니다.
     /// - Parameter url: `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content` 쿼리 파라미터가 있는 링크
-    @available(*, deprecated, renamed: "processDeepLink(_:)", message: "링크를 받는 곳에서는 processDeepLink 를 쓰세요. UTM 처리는 같고 메시지 클릭 ID 도 함께 기록합니다.")
+    @available(*, deprecated, renamed: "processDeepLink(_:)", message: "링크를 받는 곳에서는 processDeepLink 를 쓴다. UTM 처리는 같고 메시지 클릭 ID 도 함께 기록한다.")
     @objc public static func setUtm(fromUrl url: String) {
         setUtmValues(SessionUtmStore.utm(fromUrl: url))
     }
 
-    /// 링크로 앱이 열렸을 때 받은 링크를 넘깁니다. 링크를 받는 곳에서 화면 이동보다 먼저 호출합니다.
-    /// 링크의 UTM 은 `setUtm(fromUrl:)` 과 같이 처리하고, 메시지 클릭 ID(`mkt_clid`)는 30분 안의 다음 이벤트에 붙입니다.
-    /// 이벤트를 보내거나 화면을 이동하지 않습니다. SDK 초기화 전에 호출해도 됩니다.
-    /// - Parameter url: 앱이 받은 링크. https 주소와 앱 스킴 주소 모두 됩니다.
+    /// 링크로 앱이 열렸을 때 받은 링크를 넘긴다. 링크를 받는 곳에서 화면 이동보다 먼저 호출한다.
+    /// 링크의 UTM 은 `setUtm(fromUrl:)` 과 같이 처리하고, 메시지 클릭 ID(`mkt_clid`)는 30분 안의 다음 이벤트에 붙인다.
+    /// 이벤트를 보내거나 화면을 이동하지 않는다. SDK 초기화 전에 호출해도 된다.
+    /// - Parameter url: 앱이 받은 링크. https 주소와 앱 스킴 주소 모두 된다.
     @objc public static func processDeepLink(_ url: String) {
         setUtmValues(SessionUtmStore.utm(fromUrl: url))
         guard let clickId = ClickIdStore.clickId(fromUrl: url) else { return }
