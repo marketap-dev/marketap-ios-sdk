@@ -156,7 +156,7 @@ final class EventService: EventServiceProtocol {
             return
         }
         let device = cache.device
-        var properties = clickIdStore.apply(eventName: eventName, eventProperties ?? [:])
+        var properties = eventProperties ?? [:]
         let sdkIntegrationState = SdkIntegrationState.toJsonString()
 
         let currentTime = Date()
@@ -170,6 +170,7 @@ final class EventService: EventServiceProtocol {
 
             // 세션을 여는 이벤트의 UTM은 세션 시작 이벤트에도 세션 UTM으로 실어야 세션 단위 조건에 잡힌다.
             var sessionStartProperties: [String: Any] = sessionUtmStore.openingSessionUtm(properties)
+                .merging(clickIdStore.opening(properties)) { _, new in new }
             sessionStartProperties["mkt_session_id"] = newSessionId
             sessionStartProperties["sdk_integration_state"] = sdkIntegrationState
 
@@ -186,6 +187,7 @@ final class EventService: EventServiceProtocol {
         let sessionId = cache.sessionId
         properties["mkt_session_id"] = sessionId
         properties = sessionUtmStore.apply(properties, sessionId: sessionId)
+        properties = clickIdStore.apply(properties, sessionId: sessionId)
         properties["sdk_integration_state"] = sdkIntegrationState
         let eventTimestamp = timestamp ?? Date()
 

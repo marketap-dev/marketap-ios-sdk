@@ -3,14 +3,19 @@ import Foundation
 final class ClickIdStore {
     static let key = "mkt_clid"
     static let pendingTTL: TimeInterval = 1800
-    private static let messageEvents: Set<String> = ["mkt_delivery_message", "mkt_click_message", "mkt_push_impression"]
 
     private struct Pending: Codable {
         let clickId: String
         let at: Date
     }
 
+    private struct Stored: Codable {
+        let sessionId: String
+        let clickId: String
+    }
+
     private static let pendingKey = "marketap_click_id_pending"
+    private static let storageKey = "marketap_click_id"
     private let cache: MarketapCacheProtocol
     private let now: () -> Date
     private let isEnabled: () -> Bool
@@ -27,16 +32,35 @@ final class ClickIdStore {
         cache.saveCodableObject(Pending(clickId: clickId, at: receivedAt), key: Self.pendingKey)
     }
 
-    func apply(eventName: String, _ properties: [String: Any]) -> [String: Any] {
-        guard !Self.messageEvents.contains(eventName), let pending = readPending(), isEnabled() else { return properties }
-        guard let existing = properties[Self.key] as? String, !existing.isEmpty else {
-            cache.clearObject(forKey: Self.pendingKey)
+    func opening(_ properties: [String: Any]) -> [String: String] {
+        guard isEnabled(), let clickId = Self.eventClickId(properties) ?? readPending() else { return [:] }
+        return [Self.key: clickId]
+    }
+
+    func apply(_ properties: [String: Any], sessionId: String) -> [String: Any] {
+        guard isEnabled() else { return properties }
+        if let incoming = Self.eventClickId(properties) ?? readPending() {
+            let current: Stored? = cache.loadCodableObject(forKey: Self.storageKey)
+            if current?.sessionId != sessionId || current?.clickId != incoming {
+                cache.saveCodableObject(Stored(sessionId: sessionId, clickId: incoming), key: Self.storageKey)
+            }
+            let pending: Pending? = cache.loadCodableObject(forKey: Self.pendingKey)
+            if pending != nil { cache.clearObject(forKey: Self.pendingKey) }
             var result = properties
-            result[Self.key] = pending
+            result[Self.key] = incoming
             return result
         }
-        if existing == pending { cache.clearObject(forKey: Self.pendingKey) }
-        return properties
+        guard let stored: Stored = cache.loadCodableObject(forKey: Self.storageKey), stored.sessionId == sessionId else {
+            return properties
+        }
+        var result = properties
+        result[Self.key] = stored.clickId
+        return result
+    }
+
+    private static func eventClickId(_ properties: [String: Any]) -> String? {
+        guard let value = properties[key] as? String, !value.isEmpty else { return nil }
+        return value
     }
 
     private func readPending() -> String? {
