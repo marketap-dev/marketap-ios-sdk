@@ -82,10 +82,12 @@ extension Marketap {
 
     /// 링크로 앱이 열렸을 때 받은 링크를 넘긴다. 링크를 받는 곳에서 화면 이동보다 먼저 호출한다.
     /// 링크의 UTM 은 `setUtm(fromUrl:)` 과 같이 처리하고, 메시지 클릭 ID(`mkt_clid`)도 세션 UTM 과 같은 규칙으로 같은 세션의 이벤트에 붙인다.
+    /// 링크에 광고 클릭 파라미터(fbclid, gclid 등)가 있으면 매체와 캠페인 ID 를 `mkt_session_ad_click`·`mkt_session_ad_campaign_id` 로 같은 세션의 이벤트에 붙인다.
     /// 이벤트를 보내거나 화면을 이동하지 않는다. SDK 초기화 전에 호출해도 된다.
     /// - Parameter url: 앱이 받은 링크. https 주소와 앱 스킴 주소 모두 된다.
     @objc public static func processDeepLink(_ url: String) {
         setUtmValues(SessionUtmStore.utm(fromUrl: url))
+        setAdClickValues(SessionAdClickStore.adClick(fromUrl: url))
         guard let clickId = ClickIdStore.clickId(fromUrl: url) else { return }
         let receivedAt = Date()
         utmLock.lock()
@@ -108,6 +110,23 @@ extension Marketap {
     private static let utmLock = NSLock()
     private static var utmBeforeInit: [String: String]?
     private static var clickIdBeforeInit: (String, Date)?
+    private static var adClickBeforeInit: [String: String]?
+
+    private static func setAdClickValues(_ click: [String: String]) {
+        guard !click.isEmpty else { return }
+        utmLock.lock()
+        let core = _client as? MarketapCore
+        if core == nil { adClickBeforeInit = click }
+        utmLock.unlock()
+        core?.setAdClick(click)
+    }
+
+    static func takeAdClickBeforeInit() -> [String: String]? {
+        utmLock.lock(); defer { utmLock.unlock() }
+        let click = adClickBeforeInit
+        adClickBeforeInit = nil
+        return click
+    }
 
     private static func setUtmValues(_ utm: [String: String]) {
         guard !utm.isEmpty else { return }

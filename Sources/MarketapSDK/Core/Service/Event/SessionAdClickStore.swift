@@ -1,0 +1,138 @@
+import Foundation
+
+/// 세션에서 마지막으로 들어온 광고 클릭의 매체와 캠페인 ID.
+///
+/// `setPending` 으로 받은 광고 클릭을 다음 이벤트가 속한 세션에 묶고, 같은 세션의 이후 이벤트에
+/// `mkt_session_ad_click`·`mkt_session_ad_campaign_id` 로 붙인다. 클릭 ID 값 자체는 저장하지 않는다.
+/// 세션이 바뀌면 이전 클릭은 쓰지 않는다. 판정 규칙은 웹 SDK 와 같다.
+///
+/// 원격 정책 sessionAdClick 이 중지면 `isEnabled` 가 false 이고, 그동안은 저장도 부착도 하지 않는다.
+final class SessionAdClickStore {
+    /// 세션에서 마지막으로 들어온 광고 클릭의 매체. 서버의 사전 정의 이벤트 속성 이름과 같다.
+    static let adClickKey = "mkt_session_ad_click"
+    /// 그 광고 클릭의 캠페인(네이버는 광고그룹) ID. 매체가 링크에 붙여 줄 때만 있다.
+    static let adCampaignIdKey = "mkt_session_ad_campaign_id"
+
+    /// 보관한 광고 클릭을 다음 이벤트에 넘길 수 있는 시간. 세션 만료 시간과 같다.
+    static let pendingTTL: TimeInterval = 1800
+
+    private struct Rule {
+        let media: String
+        /// 이 중 하나라도 링크에 있으면 이 매체 클릭
+        let clickParams: [String]
+        /// 캠페인 ID 를 담는 파라미터와 허용 형식
+        var campaignParam: String? = nil
+        var campaignPattern: String? = nil
+    }
+
+    /// 매체가 광고 클릭 링크에 자동으로 붙이는 파라미터. 위에서부터 판정한다. 웹 SDK 와 같은 규칙이다.
+    /// 메타 fbclid 는 오가닉 게시물·공유 링크에도 붙어 meta 에는 오가닉 유입이 섞인다.
+    private static let rules: [Rule] = [
+        Rule(media: "meta", clickParams: ["fbclid"], campaignParam: "utm_id", campaignPattern: "^\\d{1,30}$"),
+        Rule(media: "google", clickParams: ["gclid", "gbraid", "wbraid", "gad_source"], campaignParam: "gad_campaignid", campaignPattern: "^\\d{1,30}$"),
+        Rule(media: "naver_sa", clickParams: ["n_media"], campaignParam: "n_ad_group", campaignPattern: "^[A-Za-z0-9_-]{1,64}$"),
+        Rule(media: "tiktok", clickParams: ["ttclid"]),
+        Rule(media: "criteo", clickParams: ["cto_pld"]),
+    ]
+
+    private struct Stored: Codable {
+        let sessionId: String
+        let click: [String: String]
+    }
+
+    private struct Pending: Codable {
+        let click: [String: String]
+        let at: Date
+    }
+
+    private static let storageKey = "marketap_session_ad_click"
+    private static let pendingKey = "marketap_session_ad_click_pending"
+    private let cache: MarketapCacheProtocol
+    private let now: () -> Date
+    private let isEnabled: () -> Bool
+    private let lock = NSLock()
+
+    init(cache: MarketapCacheProtocol, now: @escaping () -> Date = Date.init, isEnabled: @escaping () -> Bool = { true }) {
+        self.cache = cache
+        self.now = now
+        self.isEnabled = isEnabled
+    }
+
+    /// 다음 이벤트에 넘길 광고 클릭으로 보관한다. 이벤트를 보내지 않는다.
+    func setPending(_ click: [String: String]) {
+        guard isEnabled() else { return }
+        let picked = Self.pick(click)
+        guard !picked.isEmpty else { return }
+        lock.lock(); defer { lock.unlock() }
+        cache.saveCodableObject(Pending(click: picked, at: now()), key: Self.pendingKey)
+    }
+
+    /// 세션을 여는 이벤트가 세션 시작 이벤트에 넘겨줄 광고 클릭. 보관 중인 값을 소비하지 않는다.
+    func opening() -> [String: String] {
+        guard isEnabled() else { return [:] }
+        lock.lock(); defer { lock.unlock() }
+        return readPending()
+    }
+
+    func apply(_ properties: [String: Any], sessionId: String) -> [String: Any] {
+        guard isEnabled() else { return properties }
+        lock.lock(); defer { lock.unlock() }
+        let incoming = readPending()
+        if !incoming.isEmpty {
+            cache.saveCodableObject(Stored(sessionId: sessionId, click: incoming), key: Self.storageKey)
+            cache.clearObject(forKey: Self.pendingKey)
+            return properties.merging(incoming) { _, new in new }
+        }
+        return properties.merging(storedLocked(sessionId: sessionId)) { _, new in new }
+    }
+
+    /// 이 세션에 저장된 광고 클릭. 보관 중인 값을 소비하지 않는다.
+    func stored(sessionId: String) -> [String: String] {
+        guard isEnabled() else { return [:] }
+        lock.lock(); defer { lock.unlock() }
+        return storedLocked(sessionId: sessionId)
+    }
+
+    private func storedLocked(sessionId: String) -> [String: String] {
+        guard let stored: Stored = cache.loadCodableObject(forKey: Self.storageKey),
+              stored.sessionId == sessionId else { return [:] }
+        return Self.pick(stored.click)
+    }
+
+    private func readPending() -> [String: String] {
+        guard let pending: Pending = cache.loadCodableObject(forKey: Self.pendingKey) else { return [:] }
+        guard now().timeIntervalSince(pending.at) <= Self.pendingTTL else {
+            cache.clearObject(forKey: Self.pendingKey)
+            return [:]
+        }
+        return Self.pick(pending.click)
+    }
+
+    private static func pick(_ source: [String: String]) -> [String: String] {
+        guard let media = source[adClickKey], !media.isEmpty else { return [:] }
+        var result = [adClickKey: media]
+        if let campaignId = source[adCampaignIdKey], !campaignId.isEmpty {
+            result[adCampaignIdKey] = campaignId
+        }
+        return result
+    }
+
+    /// 링크의 쿼리 파라미터로 광고 클릭을 판정한다. 광고 클릭이 아니거나 해석할 수 없는 링크면 빈 값이다.
+    static func adClick(fromUrl url: String) -> [String: String] {
+        guard let items = URLComponents(string: url.trimmingCharacters(in: .whitespaces))?.queryItems else { return [:] }
+        // 같은 키가 여러 번 오면(빈 값 뒤에 실제 값 등) 비어 있지 않은 첫 값을 쓴다
+        func firstValue(_ name: String) -> String? {
+            items.first(where: { $0.name == name && !($0.value ?? "").isEmpty })?.value
+        }
+        guard let rule = rules.first(where: { rule in rule.clickParams.contains { firstValue($0) != nil } }) else {
+            return [:]
+        }
+        var click = [adClickKey: rule.media]
+        if let param = rule.campaignParam, let pattern = rule.campaignPattern,
+           let campaignId = firstValue(param),
+           campaignId.range(of: pattern, options: .regularExpression) != nil {
+            click[adCampaignIdKey] = campaignId
+        }
+        return click
+    }
+}
