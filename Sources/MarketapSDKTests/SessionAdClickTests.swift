@@ -53,6 +53,15 @@ final class SessionAdClickTests: XCTestCase {
         XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?cto_pld=x"), ["mkt_session_ad_click": "criteo"])
     }
 
+    func testAdClickFromValuesAcceptsKnownMediaOnly() {
+        XCTAssertEqual(SessionAdClickStore.adClick(media: "google", campaignId: "2233"),
+                       ["mkt_session_ad_click": "google", "mkt_session_ad_campaign_id": "2233"])
+        XCTAssertEqual(SessionAdClickStore.adClick(media: "meta", campaignId: "abc"), ["mkt_session_ad_click": "meta"])
+        XCTAssertEqual(SessionAdClickStore.adClick(media: "tiktok", campaignId: "123"), ["mkt_session_ad_click": "tiktok"])
+        XCTAssertEqual(SessionAdClickStore.adClick(media: "kakao", campaignId: "123"), [:])
+        XCTAssertEqual(SessionAdClickStore.adClick(media: nil, campaignId: nil), [:])
+    }
+
     func testFirstRuleWinsWhenSeveralMediaParamsExist() {
         XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?gclid=g&fbclid=f"), ["mkt_session_ad_click": "meta"])
     }
@@ -72,6 +81,8 @@ final class SessionAdClickTests: XCTestCase {
     func testInvalidCampaignIdKeepsOnlyMedia() {
         XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?fbclid=f&utm_id=abc"), ["mkt_session_ad_click": "meta"])
         XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?n_media=1&n_ad_group=%EA%B0%80"), ["mkt_session_ad_click": "naver_sa"])
+        XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?fbclid=f&utm_id=123%0A"), ["mkt_session_ad_click": "meta"])
+        XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?gclid=g&gad_campaignid=%D9%A1%D9%A2"), ["mkt_session_ad_click": "google"])
     }
 
     func testEncodedClickParamInsideValueIsIgnored() {
@@ -100,14 +111,12 @@ final class SessionAdClickTests: XCTestCase {
         XCTAssertNil(result["mkt_session_ad_campaign_id"])
     }
 
-    func testStoredDoesNotConsumePending() {
+    func testOpeningDoesNotConsumePending() {
         let store = makeStore()
         store.setPending(["mkt_session_ad_click": "meta"])
 
-        XCTAssertEqual(store.stored(sessionId: "s1"), [:])
         XCTAssertEqual(store.opening(), ["mkt_session_ad_click": "meta"])
-        _ = store.apply([:], sessionId: "s1")
-        XCTAssertEqual(store.stored(sessionId: "s1"), ["mkt_session_ad_click": "meta"])
+        XCTAssertEqual(store.apply([:], sessionId: "s1")["mkt_session_ad_click"] as? String, "meta")
         XCTAssertEqual(store.opening(), [:])
     }
 

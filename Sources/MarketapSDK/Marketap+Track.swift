@@ -107,6 +107,15 @@ extension Marketap {
         setUtmValues(utm)
     }
 
+    /// 광고 클릭의 매체와 캠페인 ID 를 세션 광고 클릭(`mkt_session_ad_click`·`mkt_session_ad_campaign_id`)으로 넘깁니다.
+    /// MMP(AppsFlyer 등) 콜백처럼 링크 없이 값만 받을 때 씁니다. 동작은 `processDeepLink(_:)` 의 광고 클릭 처리와 같습니다.
+    /// - Parameters:
+    ///   - media: `meta`, `google`, `naver_sa`, `tiktok`, `criteo` 중 하나. 그 외 값은 무시합니다.
+    ///   - campaignId: 매체의 캠페인 ID(네이버는 광고그룹 ID). 형식이 맞지 않으면 매체만 기록합니다.
+    @objc public static func setAdClick(media: String, campaignId: String? = nil) {
+        setAdClickValues(SessionAdClickStore.adClick(media: media, campaignId: campaignId))
+    }
+
     private static let utmLock = NSLock()
     private static var utmBeforeInit: [String: String]?
     private static var clickIdBeforeInit: (String, Date)?

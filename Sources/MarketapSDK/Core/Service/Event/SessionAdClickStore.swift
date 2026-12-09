@@ -26,11 +26,12 @@ final class SessionAdClickStore {
     }
 
     /// 매체가 광고 클릭 링크에 자동으로 붙이는 파라미터. 위에서부터 판정한다. 웹 SDK 와 같은 규칙이다.
+    /// 캠페인 ID 형식은 ASCII 로만 받는다. ICU 의 `\d` 는 유니코드 숫자도, `$` 는 끝 개행 앞도 허용하기 때문이다.
     /// 메타 fbclid 는 오가닉 게시물·공유 링크에도 붙어 meta 에는 오가닉 유입이 섞인다.
     private static let rules: [Rule] = [
-        Rule(media: "meta", clickParams: ["fbclid"], campaignParam: "utm_id", campaignPattern: "^\\d{1,30}$"),
-        Rule(media: "google", clickParams: ["gclid", "gbraid", "wbraid", "gad_source"], campaignParam: "gad_campaignid", campaignPattern: "^\\d{1,30}$"),
-        Rule(media: "naver_sa", clickParams: ["n_media"], campaignParam: "n_ad_group", campaignPattern: "^[A-Za-z0-9_-]{1,64}$"),
+        Rule(media: "meta", clickParams: ["fbclid"], campaignParam: "utm_id", campaignPattern: "^[0-9]{1,30}\\z"),
+        Rule(media: "google", clickParams: ["gclid", "gbraid", "wbraid", "gad_source"], campaignParam: "gad_campaignid", campaignPattern: "^[0-9]{1,30}\\z"),
+        Rule(media: "naver_sa", clickParams: ["n_media"], campaignParam: "n_ad_group", campaignPattern: "^[A-Za-z0-9_-]{1,64}\\z"),
         Rule(media: "tiktok", clickParams: ["ttclid"]),
         Rule(media: "criteo", clickParams: ["cto_pld"]),
     ]
@@ -86,13 +87,6 @@ final class SessionAdClickStore {
         return properties.merging(storedLocked(sessionId: sessionId)) { _, new in new }
     }
 
-    /// 이 세션에 저장된 광고 클릭. 보관 중인 값을 소비하지 않는다.
-    func stored(sessionId: String) -> [String: String] {
-        guard isEnabled() else { return [:] }
-        lock.lock(); defer { lock.unlock() }
-        return storedLocked(sessionId: sessionId)
-    }
-
     private func storedLocked(sessionId: String) -> [String: String] {
         guard let stored: Stored = cache.loadCodableObject(forKey: Self.storageKey),
               stored.sessionId == sessionId else { return [:] }
@@ -127,9 +121,19 @@ final class SessionAdClickStore {
         guard let rule = rules.first(where: { rule in rule.clickParams.contains { firstValue($0) != nil } }) else {
             return [:]
         }
+        return click(rule, campaignId: rule.campaignParam.flatMap { firstValue($0) })
+    }
+
+    /// 링크 없이 받은 매체와 캠페인 ID 로 광고 클릭을 만든다. 정해진 매체가 아니면 빈 값이고,
+    /// 캠페인 ID 는 그 매체의 형식에 맞을 때만 남긴다.
+    static func adClick(media: String?, campaignId: String?) -> [String: String] {
+        guard let rule = rules.first(where: { $0.media == media }) else { return [:] }
+        return click(rule, campaignId: campaignId)
+    }
+
+    private static func click(_ rule: Rule, campaignId: String?) -> [String: String] {
         var click = [adClickKey: rule.media]
-        if let param = rule.campaignParam, let pattern = rule.campaignPattern,
-           let campaignId = firstValue(param),
+        if let pattern = rule.campaignPattern, let campaignId = campaignId,
            campaignId.range(of: pattern, options: .regularExpression) != nil {
             click[adCampaignIdKey] = campaignId
         }
