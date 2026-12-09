@@ -166,4 +166,21 @@ final class SessionAdClickTests: XCTestCase {
         service.trackEvent(eventName: "mkt_add_to_cart", eventProperties: [:])
         XCTAssertNil(api.sentEvents.last?.properties["mkt_session_ad_click"])
     }
+
+    func testSetAttributionAppliesOnlyGivenValues() {
+        _ = Marketap.takeUtmBeforeInit(); _ = Marketap.takeAdClickBeforeInit()
+        defer { _ = Marketap.takeUtmBeforeInit(); _ = Marketap.takeAdClickBeforeInit() }
+
+        Marketap.setAttribution(media: "google", campaignId: "2233", utmSource: "google", utmCampaign: "winter", utmTerm: "")
+        XCTAssertEqual(Marketap.takeAdClickBeforeInit(), ["mkt_session_ad_click": "google", "mkt_session_ad_campaign_id": "2233"])
+        XCTAssertEqual(Marketap.takeUtmBeforeInit(), ["mkt_utm_source": "google", "mkt_utm_campaign": "winter"])
+
+        Marketap.setAttribution(media: "kakao", utmMedium: "cpc")
+        XCTAssertNil(Marketap.takeAdClickBeforeInit())
+        XCTAssertEqual(Marketap.takeUtmBeforeInit(), ["mkt_utm_medium": "cpc"])
+
+        Marketap.setUtm(source: "naver")
+        XCTAssertEqual(Marketap.takeUtmBeforeInit(), ["mkt_utm_source": "naver"])
+        XCTAssertNil(Marketap.takeAdClickBeforeInit())
+    }
 }
