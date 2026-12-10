@@ -9,7 +9,7 @@ import UserNotifications
 import Foundation
 
 class MarketapNotificationServiceClient: MarketapNotificationServiceClientProtocol {
-    static let nativeSdkVersion = "1.6.3"
+    static let nativeSdkVersion = "1.7.0"
 
     struct MarketapNotification {
         let userId: String?
