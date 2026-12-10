@@ -82,10 +82,12 @@ extension Marketap {
 
     /// 링크로 앱이 열렸을 때 받은 링크를 넘긴다. 링크를 받는 곳에서 화면 이동보다 먼저 호출한다.
     /// 링크의 UTM 은 `setUtm(fromUrl:)` 과 같이 처리하고, 메시지 클릭 ID(`mkt_clid`)도 세션 UTM 과 같은 규칙으로 같은 세션의 이벤트에 붙인다.
+    /// 링크에 광고 클릭 파라미터(fbclid, gclid 등)가 있으면 매체와 캠페인 ID 를 `mkt_session_ad_click`·`mkt_session_ad_campaign_id` 로 같은 세션의 이벤트에 붙인다.
     /// 이벤트를 보내거나 화면을 이동하지 않는다. SDK 초기화 전에 호출해도 된다.
     /// - Parameter url: 앱이 받은 링크. https 주소와 앱 스킴 주소 모두 된다.
     @objc public static func processDeepLink(_ url: String) {
         setUtmValues(SessionUtmStore.utm(fromUrl: url))
+        setAdClickValues(SessionAdClickStore.adClick(fromUrl: url))
         guard let clickId = ClickIdStore.clickId(fromUrl: url) else { return }
         let receivedAt = Date()
         utmLock.lock()
@@ -95,19 +97,54 @@ extension Marketap {
         core?.setClickId(clickId, receivedAt: receivedAt)
     }
 
-    /// UTM 값을 세션 UTM(`mkt_session_utm_*`)으로 넘깁니다. MMP(AppsFlyer 등) 콜백처럼 링크 없이 값만 받을 때 씁니다.
-    /// 동작은 `setUtm(fromUrl:)` 과 같습니다. 빈 값과 nil 은 없는 것으로 봅니다.
+    /// UTM 값을 세션 UTM(`mkt_session_utm_*`)으로 넘깁니다. `setAttribution` 에 UTM 만 넘기는 것과 같습니다.
     @objc public static func setUtm(source: String?, medium: String? = nil, campaign: String? = nil, term: String? = nil, content: String? = nil) {
+        setAttribution(utmSource: source, utmMedium: medium, utmCampaign: campaign, utmTerm: term, utmContent: content)
+    }
+
+    /// 링크 없이 받은 유입 정보를 넘깁니다. MMP(AppsFlyer 등) 콜백처럼 값만 받을 때 씁니다.
+    /// 광고 클릭은 `processDeepLink(_:)` 의 광고 클릭 처리와, UTM 은 세션 UTM 처리와 같게 다룹니다.
+    /// 넘긴 쪽만 반영합니다. 빈 값과 nil 은 없는 것으로 봅니다. SDK 초기화 전에 호출해도 됩니다.
+    /// - Parameters:
+    ///   - media: 광고 클릭 매체. `meta`, `google`, `naver_sa`, `tiktok`, `criteo` 중 하나이고 그 외 값은 무시합니다.
+    ///   - campaignId: 그 매체의 캠페인 ID(네이버는 광고그룹 ID). 형식이 맞지 않으면 매체만 기록합니다.
+    @objc public static func setAttribution(
+        media: String? = nil,
+        campaignId: String? = nil,
+        utmSource: String? = nil,
+        utmMedium: String? = nil,
+        utmCampaign: String? = nil,
+        utmTerm: String? = nil,
+        utmContent: String? = nil
+    ) {
         var utm: [String: String] = [:]
-        for (key, value) in zip(SessionUtmStore.utmKeys, [source, medium, campaign, term, content]) {
+        for (key, value) in zip(SessionUtmStore.utmKeys, [utmSource, utmMedium, utmCampaign, utmTerm, utmContent]) {
             if let value = value, !value.isEmpty { utm[key] = value }
         }
         setUtmValues(utm)
+        setAdClickValues(SessionAdClickStore.adClick(media: media, campaignId: campaignId))
     }
 
     private static let utmLock = NSLock()
     private static var utmBeforeInit: [String: String]?
     private static var clickIdBeforeInit: (String, Date)?
+    private static var adClickBeforeInit: [String: String]?
+
+    private static func setAdClickValues(_ click: [String: String]) {
+        guard !click.isEmpty else { return }
+        utmLock.lock()
+        let core = _client as? MarketapCore
+        if core == nil { adClickBeforeInit = click }
+        utmLock.unlock()
+        core?.setAdClick(click)
+    }
+
+    static func takeAdClickBeforeInit() -> [String: String]? {
+        utmLock.lock(); defer { utmLock.unlock() }
+        let click = adClickBeforeInit
+        adClickBeforeInit = nil
+        return click
+    }
 
     private static func setUtmValues(_ utm: [String: String]) {
         guard !utm.isEmpty else { return }

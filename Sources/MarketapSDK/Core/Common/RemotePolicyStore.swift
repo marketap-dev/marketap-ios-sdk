@@ -2,7 +2,7 @@ import Foundation
 
 final class RemotePolicyStore {
     enum Block: String, CaseIterable {
-        case collection, inApp, pushTracking, sessionUtm
+        case collection, inApp, pushTracking, sessionUtm, sessionAdClick
     }
 
     struct Rule: Codable {
@@ -33,6 +33,7 @@ final class RemotePolicyStore {
         var sdkVersion: String? = nil
         var sdkType: String? = nil
         var sessionUtm: Rule? = nil
+        var sessionAdClick: Rule? = nil
 
         func rule(_ block: Block) -> Rule? {
             switch block {
@@ -40,6 +41,7 @@ final class RemotePolicyStore {
             case .inApp: return inApp
             case .pushTracking: return pushTracking
             case .sessionUtm: return sessionUtm
+            case .sessionAdClick: return sessionAdClick
             }
         }
     }
@@ -130,7 +132,8 @@ final class RemotePolicyStore {
         }
         let policy = Policy(revision: revision, refreshAfterSec: refresh,
                             collection: rule(.collection), inApp: rule(.inApp), pushTracking: rule(.pushTracking),
-                            sdkVersion: sdkVersion, sdkType: sdkType, sessionUtm: rule(.sessionUtm))
+                            sdkVersion: sdkVersion, sdkType: sdkType, sessionUtm: rule(.sessionUtm),
+                            sessionAdClick: rule(.sessionAdClick))
         stored = policy
         if let data = try? JSONEncoder().encode(policy) { defaults.set(data, forKey: Self.keyPrefix + projectId) }
         updateTransitions()

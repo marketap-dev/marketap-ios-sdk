@@ -75,6 +75,13 @@ extension MarketapCore {
         }
     }
 
+    func setAdClick(_ click: [String: String]) {
+        queue.async {
+            MarketapLogger.debug("setAdClick: \(click)")
+            self.eventService.setPendingAdClick(click)
+        }
+    }
+
     func trackFromWebBridge(eventName: String, eventProperties: [String : Any]?) {
         trackFromWebBridge(eventName: eventName, eventProperties: eventProperties, origin: MarketapWebBridge.consumeExternalOrigin())
     }

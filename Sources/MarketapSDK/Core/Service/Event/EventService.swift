@@ -39,6 +39,7 @@ final class EventService: EventServiceProtocol {
     let policyStore: RemotePolicyStore
     private let sessionUtmStore: SessionUtmStore
     private let clickIdStore: ClickIdStore
+    private let sessionAdClickStore: SessionAdClickStore
 
     init(
         api: MarketapAPIProtocol,
@@ -54,6 +55,7 @@ final class EventService: EventServiceProtocol {
         self.policyStore = policyStore
         self.sessionUtmStore = SessionUtmStore(cache: cache, isEnabled: { policyStore.isAllowed(.sessionUtm) })
         self.clickIdStore = ClickIdStore(cache: cache, isEnabled: { policyStore.isAllowed(.collection) })
+        self.sessionAdClickStore = SessionAdClickStore(cache: cache, isEnabled: { policyStore.isAllowed(.sessionAdClick) })
         self.serverTimeManager = serverTimeManager ?? ServerTimeManager(api: api, projectId: cache.projectId, policyStore: policyStore)
 
         self.failedEventsStorage = DataStorageManager<BulkEvent>(
@@ -141,6 +143,10 @@ final class EventService: EventServiceProtocol {
         clickIdStore.setPending(clickId, receivedAt: receivedAt)
     }
 
+    func setPendingAdClick(_ click: [String: String]) {
+        sessionAdClickStore.setPending(click)
+    }
+
     func trackEvent(
         eventName: String,
         eventProperties: [String: Any]?,
@@ -171,6 +177,7 @@ final class EventService: EventServiceProtocol {
             // 세션을 여는 이벤트의 UTM은 세션 시작 이벤트에도 세션 UTM으로 실어야 세션 단위 조건에 잡힌다.
             var sessionStartProperties: [String: Any] = sessionUtmStore.openingSessionUtm(properties)
                 .merging(clickIdStore.opening(properties)) { _, new in new }
+                .merging(sessionAdClickStore.opening()) { _, new in new }
             sessionStartProperties["mkt_session_id"] = newSessionId
             sessionStartProperties["sdk_integration_state"] = sdkIntegrationState
 
@@ -188,6 +195,7 @@ final class EventService: EventServiceProtocol {
         properties["mkt_session_id"] = sessionId
         properties = sessionUtmStore.apply(properties, sessionId: sessionId)
         properties = clickIdStore.apply(properties, sessionId: sessionId)
+        properties = sessionAdClickStore.apply(properties, sessionId: sessionId)
         properties["sdk_integration_state"] = sdkIntegrationState
         let eventTimestamp = timestamp ?? Date()
 

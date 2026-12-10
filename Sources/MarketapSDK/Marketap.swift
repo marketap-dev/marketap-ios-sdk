@@ -80,6 +80,9 @@ public class Marketap: NSObject {
         if let pending = takeClickIdBeforeInit() {
             eventService.setPendingClickId(pending.0, receivedAt: pending.1)
         }
+        if let click = takeAdClickBeforeInit() {
+            eventService.setPendingAdClick(click)
+        }
         let coreQueue = DispatchQueue(label: "com.marketap.core")
         let inAppMessageService = InAppMessageService(
             customHandlerStore: self.customHandlerStore, api: api, cache: cache, policyStore: policyStore, workQueue: coreQueue
@@ -96,6 +99,9 @@ public class Marketap: NSObject {
         client = core
         if let pending = takeClickIdBeforeInit() {
             core.setClickId(pending.0, receivedAt: pending.1)
+        }
+        if let click = takeAdClickBeforeInit() {
+            core.setAdClick(click)
         }
         _currentConfig = config
         SdkIntegrationState.isClickHandlerCustomized = customHandlerStore.customized
