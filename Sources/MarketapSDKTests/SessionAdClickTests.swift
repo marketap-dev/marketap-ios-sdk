@@ -51,7 +51,6 @@ final class SessionAdClickTests: XCTestCase {
                        ["mkt_session_ad_click": "naver_sa", "mkt_session_ad_campaign_id": "grp-a0000001"])
         XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?ttclid=x"), ["mkt_session_ad_click": "tiktok"])
         XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?cto_pld=x"), ["mkt_session_ad_click": "criteo"])
-        XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?kclid=a1B2-c_3"), ["mkt_session_ad_click": "kakao"])
     }
 
     func testAdClickFromValuesAcceptsKnownMediaOnly() {
@@ -59,8 +58,7 @@ final class SessionAdClickTests: XCTestCase {
                        ["mkt_session_ad_click": "google", "mkt_session_ad_campaign_id": "2233"])
         XCTAssertEqual(SessionAdClickStore.adClick(media: "meta", campaignId: "abc"), ["mkt_session_ad_click": "meta"])
         XCTAssertEqual(SessionAdClickStore.adClick(media: "tiktok", campaignId: "123"), ["mkt_session_ad_click": "tiktok"])
-        XCTAssertEqual(SessionAdClickStore.adClick(media: "kakao", campaignId: "123"), ["mkt_session_ad_click": "kakao"])
-        XCTAssertEqual(SessionAdClickStore.adClick(media: "naver_gfa", campaignId: "123"), [:])
+        XCTAssertEqual(SessionAdClickStore.adClick(media: "kakao", campaignId: "123"), [:])
         XCTAssertEqual(SessionAdClickStore.adClick(media: nil, campaignId: nil), [:])
     }
 
@@ -85,11 +83,6 @@ final class SessionAdClickTests: XCTestCase {
         XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?n_media=1&n_ad_group=%EA%B0%80"), ["mkt_session_ad_click": "naver_sa"])
         XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?fbclid=f&utm_id=123%0A"), ["mkt_session_ad_click": "meta"])
         XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?gclid=g&gad_campaignid=%D9%A1%D9%A2"), ["mkt_session_ad_click": "google"])
-    }
-
-    func testMetaUtmIdWithSuffixKeepsOnlyMedia() {
-        XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?fbclid=f&utm_id=120248788348160418_v2_s02"),
-                       ["mkt_session_ad_click": "meta"])
     }
 
     func testEncodedClickParamInsideValueIsIgnored() {
@@ -182,7 +175,7 @@ final class SessionAdClickTests: XCTestCase {
         XCTAssertEqual(Marketap.takeAdClickBeforeInit(), ["mkt_session_ad_click": "google", "mkt_session_ad_campaign_id": "2233"])
         XCTAssertEqual(Marketap.takeUtmBeforeInit(), ["mkt_utm_source": "google", "mkt_utm_campaign": "winter"])
 
-        Marketap.setAttribution(media: "naver_gfa", utmMedium: "cpc")
+        Marketap.setAttribution(media: "kakao", utmMedium: "cpc")
         XCTAssertNil(Marketap.takeAdClickBeforeInit())
         XCTAssertEqual(Marketap.takeUtmBeforeInit(), ["mkt_utm_medium": "cpc"])
 

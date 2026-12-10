@@ -20,29 +20,21 @@ final class SessionAdClickStore {
         let media: String
         /// 이 중 하나라도 링크에 있으면 이 매체 클릭
         let clickParams: [String]
-        /// 캠페인 ID 를 담는 파라미터
+        /// 캠페인 ID 를 담는 파라미터와 허용 형식
         var campaignParam: String? = nil
-        /// 파라미터 값에서 캠페인 ID 를 꺼낸다. 형식이 아니면 nil
-        var campaignId: ((String) -> String?)? = nil
+        var campaignPattern: String? = nil
     }
 
     /// 매체가 광고 클릭 링크에 자동으로 붙이는 파라미터. 위에서부터 판정한다. 웹 SDK 와 같은 규칙이다.
     /// 캠페인 ID 형식은 ASCII 로만 받는다. ICU 의 `\d` 는 유니코드 숫자도, `$` 는 끝 개행 앞도 허용하기 때문이다.
     /// 메타 fbclid 는 오가닉 게시물·공유 링크에도 붙어 meta 에는 오가닉 유입이 섞인다.
-    /// 카카오 kclid 는 광고주가 캠페인에서 '카카오 클릭 ID' 를 켰을 때만 붙는다.
     private static let rules: [Rule] = [
-        Rule(media: "meta", clickParams: ["fbclid"], campaignParam: "utm_id", campaignId: matchWhole("^[0-9]{1,30}\\z")),
-        Rule(media: "google", clickParams: ["gclid", "gbraid", "wbraid", "gad_source"], campaignParam: "gad_campaignid", campaignId: matchWhole("^[0-9]{1,30}\\z")),
-        Rule(media: "naver_sa", clickParams: ["n_media"], campaignParam: "n_ad_group", campaignId: matchWhole("^[A-Za-z0-9_-]{1,64}\\z")),
+        Rule(media: "meta", clickParams: ["fbclid"], campaignParam: "utm_id", campaignPattern: "^[0-9]{1,30}\\z"),
+        Rule(media: "google", clickParams: ["gclid", "gbraid", "wbraid", "gad_source"], campaignParam: "gad_campaignid", campaignPattern: "^[0-9]{1,30}\\z"),
+        Rule(media: "naver_sa", clickParams: ["n_media"], campaignParam: "n_ad_group", campaignPattern: "^[A-Za-z0-9_-]{1,64}\\z"),
         Rule(media: "tiktok", clickParams: ["ttclid"]),
         Rule(media: "criteo", clickParams: ["cto_pld"]),
-        Rule(media: "kakao", clickParams: ["kclid"]),
     ]
-
-    private static func matchWhole(_ pattern: String) -> (String) -> String? {
-        return { value in value.range(of: pattern, options: .regularExpression) != nil ? value : nil }
-    }
-
 
     private struct Stored: Codable {
         let sessionId: String
@@ -141,8 +133,9 @@ final class SessionAdClickStore {
 
     private static func click(_ rule: Rule, campaignId: String?) -> [String: String] {
         var click = [adClickKey: rule.media]
-        if let extract = rule.campaignId, let raw = campaignId, let validId = extract(raw) {
-            click[adCampaignIdKey] = validId
+        if let pattern = rule.campaignPattern, let campaignId = campaignId,
+           campaignId.range(of: pattern, options: .regularExpression) != nil {
+            click[adCampaignIdKey] = campaignId
         }
         return click
     }
