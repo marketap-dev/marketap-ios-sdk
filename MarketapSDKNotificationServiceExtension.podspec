@@ -1,6 +1,6 @@
 Pod::Spec.new do |spec|
   spec.name         = "MarketapSDKNotificationServiceExtension"
-  spec.version      = "1.6.3"
+  spec.version      = "1.7.0"
   spec.summary      = "Marketap SDK Notification Service Extension"
   spec.description  = "Marketap SDK's extension for handling notifications."
 

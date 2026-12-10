@@ -8,7 +8,7 @@
 import Foundation
 
 struct MarketapConfig: Codable, Equatable {
-    static let nativeSdkVersion = "1.6.3"
+    static let nativeSdkVersion = "1.7.0"
     static let nativeSdkType = "ios"
     let projectId: String
     let sdkType: String
