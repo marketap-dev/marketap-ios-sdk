@@ -61,8 +61,6 @@ final class SessionAdClickTests: XCTestCase {
         XCTAssertEqual(SessionAdClickStore.adClick(media: "tiktok", campaignId: "123"), ["mkt_session_ad_click": "tiktok"])
         XCTAssertEqual(SessionAdClickStore.adClick(media: "kakao", campaignId: "123"), ["mkt_session_ad_click": "kakao"])
         XCTAssertEqual(SessionAdClickStore.adClick(media: "naver_gfa", campaignId: "123"), [:])
-        XCTAssertEqual(SessionAdClickStore.adClick(media: "meta", campaignId: "120248788348160418_v2_s02"),
-                       ["mkt_session_ad_click": "meta", "mkt_session_ad_campaign_id": "120248788348160418"])
         XCTAssertEqual(SessionAdClickStore.adClick(media: nil, campaignId: nil), [:])
     }
 
@@ -89,14 +87,9 @@ final class SessionAdClickTests: XCTestCase {
         XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?gclid=g&gad_campaignid=%D9%A1%D9%A2"), ["mkt_session_ad_click": "google"])
     }
 
-    func testMetaUtmIdWithSuffixKeepsLeadingCampaignId() {
-        XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?fbclid=f&utm_id=120248788348160418_v2_s02_i97938973_af2"),
-                       ["mkt_session_ad_click": "meta", "mkt_session_ad_campaign_id": "120248788348160418"])
-        let metaOnly = ["mkt_session_ad_click": "meta"]
-        XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?fbclid=f&utm_id=2024_spring"), metaOnly)
-        XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?fbclid=f&utm_id=120248788348160418-v2"), metaOnly)
-        XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?fbclid=f&utm_id=" + String(repeating: "1", count: 31) + "_v2"), metaOnly)
-        XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?fbclid=f&utm_id=" + String(repeating: "%D9%A1", count: 18) + "_v2"), metaOnly)
+    func testMetaUtmIdWithSuffixKeepsOnlyMedia() {
+        XCTAssertEqual(SessionAdClickStore.adClick(fromUrl: "https://shop.com/?fbclid=f&utm_id=120248788348160418_v2_s02"),
+                       ["mkt_session_ad_click": "meta"])
     }
 
     func testEncodedClickParamInsideValueIsIgnored() {

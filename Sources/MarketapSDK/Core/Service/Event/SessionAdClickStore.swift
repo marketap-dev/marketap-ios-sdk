@@ -31,7 +31,7 @@ final class SessionAdClickStore {
     /// 메타 fbclid 는 오가닉 게시물·공유 링크에도 붙어 meta 에는 오가닉 유입이 섞인다.
     /// 카카오 kclid 는 광고주가 캠페인에서 '카카오 클릭 ID' 를 켰을 때만 붙는다.
     private static let rules: [Rule] = [
-        Rule(media: "meta", clickParams: ["fbclid"], campaignParam: "utm_id", campaignId: metaCampaignId),
+        Rule(media: "meta", clickParams: ["fbclid"], campaignParam: "utm_id", campaignId: matchWhole("^[0-9]{1,30}\\z")),
         Rule(media: "google", clickParams: ["gclid", "gbraid", "wbraid", "gad_source"], campaignParam: "gad_campaignid", campaignId: matchWhole("^[0-9]{1,30}\\z")),
         Rule(media: "naver_sa", clickParams: ["n_media"], campaignParam: "n_ad_group", campaignId: matchWhole("^[A-Za-z0-9_-]{1,64}\\z")),
         Rule(media: "tiktok", clickParams: ["ttclid"]),
@@ -43,13 +43,6 @@ final class SessionAdClickStore {
         return { value in value.range(of: pattern, options: .regularExpression) != nil ? value : nil }
     }
 
-    /// 메타 utm_id 는 숫자 캠페인 ID 이거나, 캠페인 ID 뒤에 '_' 와 다른 값을 이어 붙인 형식이다(예 120248788348160418_v2_s02).
-    /// 뒤에 붙은 형식은 광고주 값(예 2024_spring)과 구분하려고 앞 숫자가 메타 ID 길이(15자리 이상)일 때만 쓴다.
-    private static func metaCampaignId(_ value: String) -> String? {
-        if value.range(of: "^[0-9]{1,30}\\z", options: .regularExpression) != nil { return value }
-        guard let range = value.range(of: "^[0-9]{15,30}_", options: .regularExpression) else { return nil }
-        return String(value[range].dropLast())
-    }
 
     private struct Stored: Codable {
         let sessionId: String
