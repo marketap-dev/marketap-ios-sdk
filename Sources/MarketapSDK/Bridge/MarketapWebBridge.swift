@@ -12,7 +12,7 @@ import UIKit
 public typealias ExternalInAppMessageCallback = (_ campaign: [String: Any], _ messageId: String, _ hasCustomClickHandler: Bool) -> Void
 
 @objc public class MarketapWebBridge: NSObject, WKScriptMessageHandler {
-    public static let name = "marketap"
+    @objc public static let name = "marketap"
 
     private static let stateLock = NSLock()
 
